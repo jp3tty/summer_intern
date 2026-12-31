@@ -28,7 +28,7 @@ def day(d):
 
 def deadline_text(d, opens):
     if opens:
-        return f"Applications open in {opens}"
+        return opens
     if pd.isna(d):
         return "No deadline listed"
     left = (d - TODAY).days
