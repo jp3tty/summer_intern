@@ -54,7 +54,7 @@ def text(s):
 df = load()
 
 st.title("Summer 2027 internships")
-st.write("Roles in the Portland area, elsewhere in Oregon, and remote. Chosen for economics students.")
+st.write("Roles in the Portland area and remote. Chosen for economics students.")
 st.info("These listings may have closed since they were last seen. Check the posting before applying.")
 
 areas = st.multiselect("Interest", sorted({a for row in df["areas"] for a in row}), placeholder="All interests")
