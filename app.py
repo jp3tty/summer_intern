@@ -10,10 +10,13 @@ st.set_page_config(page_title="Summer 2027 internships", page_icon="💼")
 TODAY = pd.Timestamp(datetime.now(ZoneInfo("America/Los_Angeles")).date())
 
 
+COMMUTES = {"Easy": "Easy", "Possible": "Possible", "Remote": "None, remote", "Check": "Not confirmed", "Hard": "Hard"}
+
+
 def load():
     df = pd.read_csv(Path(__file__).with_name("listings.csv"), dtype=str, keep_default_na=False)
     df["deadline"] = pd.to_datetime(df["deadline"].replace("", None))
-    df["last_seen"] = pd.to_datetime(df["last_seen"])
+    df["last_seen"] = pd.to_datetime(df["last_seen"].replace("", None))
     df["areas"] = df["interest_area"].str.split("; ")
     df["remote"] = df["work_mode"].eq("Remote")
     return df
@@ -23,7 +26,9 @@ def day(d):
     return f"{d:%B} {d.day}, {d.year}"
 
 
-def deadline_text(d):
+def deadline_text(d, opens):
+    if opens:
+        return f"Applications open in {opens}"
     if pd.isna(d):
         return "No deadline listed"
     left = (d - TODAY).days
@@ -31,6 +36,14 @@ def deadline_text(d):
         return f"Deadline passed ({day(d)})"
     when = "today" if left == 0 else "tomorrow" if left == 1 else f"in {left} days"
     return f"Closes {when} ({day(d)})"
+
+
+def seen_text(d):
+    if pd.isna(d):
+        return "Last seen date unknown"
+    age = (TODAY - d).days
+    ago = "today" if age <= 0 else "1 day ago" if age == 1 else f"{age} days ago"
+    return f"Last seen {ago} ({day(d)})"
 
 
 def text(s):
@@ -46,17 +59,22 @@ st.info("These listings may have closed since they were last seen. Check the pos
 
 areas = st.multiselect("Interest", sorted({a for row in df["areas"] for a in row}), placeholder="All interests")
 places = st.multiselect("Location", sorted(df["location"].unique()), placeholder="All locations")
+commutes = st.multiselect(
+    "Transit commute from Portland", list(COMMUTES), format_func=COMMUTES.get, placeholder="All commutes"
+)
 c1, c2, c3 = st.columns(3)
 remote_only = c1.checkbox("Remote only")
 dated_only = c2.checkbox("Has a deadline")
 show_past = c3.checkbox("Show past deadlines")
-order = st.radio("Sort by", ["Deadline", "Best fit"], horizontal=True)
+order = st.radio("Sort by", ["Best fit", "Deadline"], horizontal=True)
 
 view = df
 if areas:
     view = view[view["areas"].apply(lambda row: bool(set(row) & set(areas)))]
 if places:
     view = view[view["location"].isin(places)]
+if commutes:
+    view = view[view["commute"].isin(commutes)]
 if remote_only:
     view = view[view["remote"]]
 if dated_only:
@@ -74,10 +92,9 @@ for r in view.itertuples():
     with st.container(border=True):
         st.subheader(text(r.title), anchor=False)
         st.write(text(f"{r.company} · {r.location}"))
-        st.write(f"**{deadline_text(r.deadline)}**")
-        age = (TODAY - r.last_seen).days
-        ago = "today" if age <= 0 else "1 day ago" if age == 1 else f"{age} days ago"
-        st.write(f"Last seen {ago} ({day(r.last_seen)})")
+        st.write(f"**{deadline_text(r.deadline, r.opens)}**")
+        st.write(f"Transit commute: **{COMMUTES[r.commute]}**. {text(r.commute_note)}")
+        st.write(seen_text(r.last_seen))
         st.write(text(f"Pay: {r.pay}"))
         if r.caveats:
             st.write(text(f"Note: {r.caveats}"))
